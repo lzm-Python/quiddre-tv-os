@@ -146,6 +146,41 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
 .wptoggle.focus { transform: scale(1.05); background: #fff; color: #000;
   box-shadow: 0 0 0 4px rgba(255,255,255,.16); }
 
+/* 全部应用面板 */
+#apPanel { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: #0a0c11; z-index: 28; display: none; padding: 44px 64px 0; }
+#apPanel.on { display: block; }
+.apgrid { display: flex; flex-wrap: wrap; width: 1152px; margin-top: 20px; }
+.api { width: 176px; height: 152px; margin: 0 16px 14px 0; border-radius: 14px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  flex-shrink: 0; transition: transform .22s cubic-bezier(.2,.7,.3,1), background .22s ease; }
+.api:nth-child(6n) { margin-right: 0; }
+.api .ic { width: 92px; height: 92px; border-radius: 21px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 29px; font-weight: 500; color: rgba(255,255,255,.96);
+  text-shadow: 0 1px 2px rgba(0,0,0,.5);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(0,0,0,.35),
+              0 8px 18px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08);
+  transition: transform .22s cubic-bezier(.2,.7,.3,1), box-shadow .22s ease; }
+.api .lb { font-size: 12px; color: rgba(255,255,255,.52); margin-top: 10px;
+  max-width: 168px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: color .22s ease; }
+.api.focus { transform: scale(1.06); background: rgba(255,255,255,.06); }
+.api.focus .ic { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 0 3px rgba(255,255,255,.95), 0 20px 40px rgba(0,0,0,.8); }
+.api.focus .lb { color: #fff; }
+
+/* 屏保 */
+#saver { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  z-index: 26; display: none; flex-direction: column;
+  align-items: center; justify-content: center; }
+#saver.on { display: flex; }
+.svTime { font-size: 148px; font-weight: 200; letter-spacing: -6px; line-height: 1;
+  text-shadow: 0 8px 40px rgba(0,0,0,.6); }
+.svDate { font-size: 20px; letter-spacing: 3px; color: rgba(255,255,255,.68); margin-top: 16px; }
+#stage .veil, #stage .top, #stage .row.apps { transition: opacity 1.2s ease; }
+#stage.saver .veil { opacity: .28; }
+#stage.saver .top, #stage.saver .row.apps { opacity: 0; }
+
 /* 提示条 */
 #toast { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%);
   background: rgba(28,28,30,.92); color: #fff; font-size: 14px; letter-spacing: .3px;
@@ -190,6 +225,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
       <div class="wptoggle focusable" id="wpauto" data-act="auto">自动轮换：开</div>
     </div>
 
+    <div id="apPanel">
+      <div class="wptitle">全部应用</div>
+      <div class="wpsub">方向键选择 · OK 打开 · 返回关闭</div>
+      <div class="apgrid" id="apgrid"></div>
+    </div>
+
+    <div id="saver">
+      <div class="svTime" id="svTime">--:--</div>
+      <div class="svDate" id="svDate"></div>
+    </div>
+
     <div id="toast"></div>
   </div>
 </div>
@@ -201,6 +247,22 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
   var stage = document.getElementById('stage');
   var rowApps = document.getElementById('rowApps');
   var toastEl = document.getElementById('toast');
+  var apPanel = document.getElementById('apPanel');
+  var apGrid = document.getElementById('apgrid');
+  var saverEl = document.getElementById('saver');
+  var svTime = document.getElementById('svTime');
+  var svDate = document.getElementById('svDate');
+
+  /* ---------- 空闲与屏保状态 ---------- */
+  var saverOpen = false;
+  var lastAct = Date.now();
+  var appPaused = false;
+  var IDLE_MS = 300000;
+
+  var apOpen = false;
+  var apItems = [];
+  var ai = 0;
+  var AP_COLS = 6;
 
   /* ---------- 壁纸 ---------- */
   var WALLS = [
@@ -571,6 +633,117 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
     }
   }
 
+  /* ---------- 全部应用面板 ---------- */
+  function buildAppPanel() {
+    apGrid.innerHTML = '';
+    apItems = [];
+    for (var i = 0; i < APPS.length; i++) {
+      var a = APPS[i];
+      var label = a.label || a.package || '应用';
+      var d = document.createElement('div');
+      d.className = 'api focusable';
+      d.setAttribute('data-act', 'ap');
+      d.setAttribute('data-i', String(i));
+
+      var ic = document.createElement('div');
+      ic.className = 'ic';
+      ic.style.background = colorFor(label, i);
+      ic.textContent = label.substring(0, 1);
+      d.appendChild(ic);
+
+      var lb = document.createElement('div');
+      lb.className = 'lb';
+      lb.textContent = label;
+      d.appendChild(lb);
+
+      d.onclick = null;
+      apItems.push(d);
+      apGrid.appendChild(d);
+    }
+  }
+
+  function apPaint() {
+    for (var i = 0; i < apItems.length; i++) apItems[i].classList.remove('focus');
+    if (!apItems.length) return;
+    if (ai < 0) ai = 0;
+    if (ai > apItems.length - 1) ai = apItems.length - 1;
+    apItems[ai].classList.add('focus');
+  }
+
+  function openAppsPanel() {
+    if (!APPS.length) return;
+    apOpen = true;
+    buildAppPanel();
+    ai = 0;
+    apPanel.classList.add('on');
+    apPaint();
+    lastAct = Date.now();
+  }
+
+  function closeAppsPanel() {
+    apOpen = false;
+    apPanel.classList.remove('on');
+    for (var i = 0; i < apItems.length; i++) apItems[i].classList.remove('focus');
+    paint();
+    lastAct = Date.now();
+  }
+
+  function apMove(dx, dy) {
+    var n = apItems.length;
+    if (!n) return;
+    var r = Math.floor(ai / AP_COLS);
+    var c = ai % AP_COLS;
+    if (dy !== 0) {
+      var ni = (r + dy) * AP_COLS + c;
+      if (ni < 0 || ni > n - 1) return;
+      ai = ni;
+      apPaint();
+      return;
+    }
+    if (dx !== 0) {
+      var nc = c + dx;
+      if (nc < 0 || nc > AP_COLS - 1) return;
+      var nj = r * AP_COLS + nc;
+      if (nj > n - 1) return;
+      ai = nj;
+      apPaint();
+    }
+  }
+
+  function apActivate() {
+    var el = apItems[ai];
+    if (!el) return;
+    var i = parseInt(el.getAttribute('data-i'), 10);
+    var a = APPS[i];
+    if (!a) return;
+    var ok = call('launch', a.package || a.pkg, false);
+    if (!ok) toast('打不开 ' + (a.label || ''));
+  }
+
+  /* ---------- 屏保 ---------- */
+  function enterSaver() {
+    if (saverOpen) return;
+    saverOpen = true;
+    stage.classList.add('saver');
+    saverEl.classList.add('on');
+    tickClock();
+  }
+
+  function exitSaver() {
+    if (!saverOpen) return;
+    saverOpen = false;
+    stage.classList.remove('saver');
+    saverEl.classList.remove('on');
+    lastAct = Date.now();
+  }
+
+  function idleCheck() {
+    if (saverOpen || apOpen || panelOpen) return;
+    if (appPaused) return;
+    if (document.hidden) return;
+    if (Date.now() - lastAct >= IDLE_MS) enterSaver();
+  }
+
   /* ---------- 时钟 ---------- */
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function tickClock() {
@@ -579,14 +752,33 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
     var h = d.getHours();
     var suffix = '';
     if (!h24) { suffix = h >= 12 ? ' PM' : ' AM'; h = h % 12; if (h === 0) h = 12; }
-    document.getElementById('clk').textContent = pad(h) + ':' + pad(d.getMinutes()) + suffix;
+    var hm = pad(h) + ':' + pad(d.getMinutes()) + suffix;
     var w = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
-    document.getElementById('dat').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + w[d.getDay()];
+    var dm = (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    document.getElementById('clk').textContent = hm;
+    document.getElementById('dat').textContent = dm + ' ' + w[d.getDay()];
+    svTime.textContent = hm;
+    svDate.textContent = dm + '  ' + w[d.getDay()];
   }
 
   /* ---------- 键盘 ---------- */
   function onKey(e) {
     var k = e.keyCode;
+
+    // 屏保：任意键唤醒
+    if (saverOpen) { exitSaver(); e.preventDefault(); return; }
+
+    lastAct = Date.now();
+
+    if (apOpen) {
+      if (k === 38 || k === 19) { apMove(0, -1); e.preventDefault(); return; }
+      if (k === 40 || k === 20) { apMove(0, 1); e.preventDefault(); return; }
+      if (k === 37 || k === 21) { apMove(-1, 0); e.preventDefault(); return; }
+      if (k === 39 || k === 22) { apMove(1, 0); e.preventDefault(); return; }
+      if (k === 13 || k === 23) { apActivate(); e.preventDefault(); return; }
+      if (k === 27 || k === 8) { closeAppsPanel(); e.preventDefault(); return; }
+      e.preventDefault(); return;
+    }
 
     if (panelOpen) {
       if (k === 38 || k === 19) { movePanel(0, -1); e.preventDefault(); return; }
@@ -600,7 +792,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
 
     // 上 38/19  下 40/20  左 37/21  右 39/22  确定 13/23  返回 27/8/4
     if (k === 38 || k === 19) { move(0, -1); e.preventDefault(); return; }
-    if (k === 40 || k === 20) { move(0, 1); e.preventDefault(); return; }
+    if (k === 40 || k === 20) {
+      // 已经在最底一行：向下展开全部应用
+      if (ri >= ROWS.length - 1) { openAppsPanel(); e.preventDefault(); return; }
+      move(0, 1); e.preventDefault(); return;
+    }
     if (k === 37 || k === 21) { move(-1, 0); e.preventDefault(); return; }
     if (k === 39 || k === 22) { move(1, 0); e.preventDefault(); return; }
     if (k === 13 || k === 23) { activate(); e.preventDefault(); return; }
@@ -643,15 +839,18 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
     paint();
     tickClock();
     setInterval(tickClock, 15000);
+    setInterval(idleCheck, 5000);
 
     // 外壳会调这些：留桩，避免报错
     window.tv = window.tv || {};
-    window.tv.resume = window.tv.resume || function () {};
-    window.tv.pause = window.tv.pause || function () {};
+    window.tv.resume = function () { appPaused = false; lastAct = Date.now(); };
+    window.tv.pause = function () { appPaused = true; };
     window.tv.home = window.tv.home || function () {};
     window.tv.homeAnswered = window.tv.homeAnswered || function () {};
-    // 返回键：壁纸面板开着时先关面板
+    // 返回键：屏保 → 唤醒；面板 → 关闭
     window.tv.back = function () {
+      if (saverOpen) { exitSaver(); return true; }
+      if (apOpen) { closeAppsPanel(); return true; }
       if (panelOpen) { closePanel(); return true; }
       return false;
     };
