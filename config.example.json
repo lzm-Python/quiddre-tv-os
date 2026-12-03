@@ -1,0 +1,66 @@
+{
+  "bridge": {
+    "host": "your-computer.local",
+    "port": 5400,
+    "fallback_hosts": [],
+    "pairing_key": ""
+  },
+  "default_tv": "living-room",
+  "tvs": [
+    {
+      "id": "living-room",
+      "name": "Living room",
+      "label": "Living room TV",
+      "ip": "SET_YOUR_TV_IP",
+      "adb_port": 5555,
+      "mac": "",
+      "wake_on_lan": true,
+      "paired": false,
+      "keep_disabled": "data/keep-disabled.json",
+      "quick": ["sleep"]
+    }
+  ],
+  "people": [
+    { "id": "person1", "name": "Person 1" },
+    { "id": "person2", "name": "Person 2" },
+    { "id": "kids", "name": "Kids", "kid": true }
+  ],
+  "home": {
+    "look": "night",
+    "scenes": ["night", "golden", "water", "fog", "dawn"],
+    "scene_seconds": 20,
+    "dock_size": 10,
+    "sun_sync": false,
+    "hide_packages": []
+  },
+  "phone_remote": true,
+  "ask": { "enabled": false },
+  "weather": {
+    "lat": -33.8688,
+    "lon": 151.2093,
+    "place": "Sydney",
+    "timezone": "Australia/Sydney"
+  },
+  "country": "AU",
+  "screens": [],
+  "plex": {
+    "enabled": false,
+    "url": "http://your-computer.local:32400",
+    "who": "person1"
+  },
+  "home_assistant": {
+    "enabled": false,
+    "url": "http://homeassistant.local:8123",
+    "climate": [{ "entity": "climate.living_room", "name": "Living room" }],
+    "scenes": [{ "entity": "scene.movie_night", "name": "Movie night" }],
+    "doorbell": { "entity": "event.front_door_ding", "camera": "camera.front_door", "name": "Front door" }
+  },
+  "spotify": {
+    "enabled": false,
+    "seek_seconds": 10,
+    "hide_idle": false,
+    "title_mode": "pingpong",
+    "show_app": true,
+    "align": "classic"
+  }
+}

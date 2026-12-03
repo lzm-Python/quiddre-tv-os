@@ -9,7 +9,7 @@
 上游是 [couch-tv](https://github.com/Seagey/couch-tv)（MIT，作者 Joshua Seage）。它是「Android 壳 + WebView 加载本地网页」的结构，和我们想要的形态一致，所以直接复用它的壳，把里头的网页换成自己写的。
 
 - 壳：Android 侧的原生代码、`TVOS` 注入桥、Watch Next 读取、应用列表、Home 键接管，全部来自上游。
-- 脸：`tv-home/web/index.html` 是本项目自己写的，不依赖上游任何前端代码。
+- 脸：`tv-home/web/index.html` 及 `assets/` 是本项目自己写的，不依赖上游任何前端代码。
 
 上游的 MIT 授权与署名保留在 `LICENSE` 与 `README-upstream.md` 里。
 
@@ -36,24 +36,35 @@
 
 ## 编译
 
-需要 JDK 17、Android SDK（platform 34、build-tools 34.0.0）、Gradle 8.11.1。
+需要 JDK 17、Android SDK（platform 34、build-tools 34.0.0）。Gradle 用仓库自带的 wrapper。
 
 ```bat
 cd tv-home\android
-echo sdk.dir=C:\\android-sdk> local.properties
-gradle assembleDebug
+gradlew.bat assembleDebug
 ```
 
+`local.properties` 里写 `sdk.dir=C:\\android-sdk`。
+
 产物：`tv-home\android\app\build\outputs\apk\debug\app-debug.apk`
+
+要签名发布版：
+
+```bat
+set COUCHTV_KEYSTORE=C:\path\to\your.keystore
+gradlew.bat assembleRelease
+```
+
+keystore 需满足上游约定：alias `androiddebugkey`，密码 `android`。
 
 ## 目录
 
 ```
 tv-home/android/      Android 工程（壳）
-tv-home/web/          桌面页面本体（单文件 index.html）
+tv-home/web/          桌面页面本体（index.html + assets）
+on-tv/                上游的原生共享代码、Matter 库、手机端设置页
 ```
 
-改界面只需要动 `tv-home/web/index.html`，编译时会整体打进 APK 的 `assets/www/tv`，不用碰 Kotlin。
+改界面只需要动 `tv-home/web/`，编译时会整体打进 APK 的 `assets/www/tv`，不用碰 Kotlin。
 
 ## 页面与壳的接口
 
@@ -69,6 +80,7 @@ tv-home/web/          桌面页面本体（单文件 index.html）
 | `setSleepTimer(min)` | 定时关机 |
 | `is24Hour()` | 系统是否 24 小时制 |
 | `memoryMb()` | 可用内存 |
+| `version()` | 壳版本 |
 
 页面侧需要提供 `window.tv` 的空实现（`resume` / `pause` / `home`），壳会调用它们。
 
