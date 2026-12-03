@@ -11,7 +11,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
   -webkit-font-smoothing: antialiased; }
 #wrap { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
 #stage { width: 1280px; height: 720px; position: relative; overflow: hidden;
-  transform-origin: center center; background: #000; color: #fff; }
+  transform-origin: center center; background: #000; color: #fff;
+  display: flex; flex-direction: column; padding-bottom: 40px; }
 
 /* 背景：全屏风景壁纸，两层交叉淡入 */
 .wall { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -21,8 +22,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
 .wall img.on { opacity: 1; }
 .veil { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
   background:
-    linear-gradient(180deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.14) 19%, rgba(0,0,0,.40) 62%, rgba(0,0,0,.92) 100%),
-    linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.26) 42%, rgba(0,0,0,.02) 100%); }
+    linear-gradient(180deg, rgba(0,0,0,.58) 0%, rgba(0,0,0,.04) 21%, rgba(0,0,0,.20) 54%, rgba(0,0,0,.90) 100%),
+    linear-gradient(90deg, rgba(0,0,0,.40) 0%, rgba(0,0,0,.10) 38%, rgba(0,0,0,0) 100%); }
 
 .top, .hero, .sect, .row { position: relative; z-index: 2; }
 
@@ -71,6 +72,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
 /* 分区标题 */
 .sect { font-size: 17px; font-weight: 600; letter-spacing: -.2px; padding: 0 64px; margin-top: 13px;
   line-height: 22px; }
+#sectRecent { margin-top: auto; }
 .row { display: flex; padding: 0 64px; margin-top: 9px; }
 
 /* 最近观看卡片 */
@@ -177,22 +179,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
       </div>
     </div>
 
-    <div class="hero" id="hero">
-      <div class="poster focusable" id="poster" data-act="hero">
-        <img id="posterimg" alt="" data-k="assets/changhe.jpg">
-        <div class="sheen"></div>
-      </div>
-      <div class="info">
-        <div class="kick" id="kick">继续观看</div>
-        <div class="title" id="title">长河落日</div>
-        <div class="meta" id="meta">第 8 集 · 剧情 · 45 分钟</div>
-        <div class="btns">
-          <div class="btn primary focusable" id="bplay" data-act="play">继续播放</div>
-          <div class="btn focusable" id="binfo" data-act="info">详情</div>
-        </div>
-      </div>
-    </div>
-
     <div class="sect" id="sectRecent">最近观看</div>
     <div class="row" id="rowRecent"></div>
 
@@ -215,13 +201,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
   'use strict';
 
   var stage = document.getElementById('stage');
-  var poster = document.getElementById('poster');
-  var posterimg = document.getElementById('posterimg');
-  var elKick = document.getElementById('kick');
-  var elTitle = document.getElementById('title');
-  var elMeta = document.getElementById('meta');
-  var elPlay = document.getElementById('bplay');
-  var elInfo = document.getElementById('binfo');
   var rowRecent = document.getElementById('rowRecent');
   var rowApps = document.getElementById('rowApps');
   var sectRecent = document.getElementById('sectRecent');
@@ -373,7 +352,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
   /* ---------- 数据 ---------- */
   var APPS = [];
   var RECENT = [];
-  var HERO = null;
 
   var FALLBACK_APPS = [
     { pkg: 'com.ktcp.video', label: '云视听极光' },
@@ -492,31 +470,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
     }
   }
 
-  function buildHero() {
-    var h = RECENT[0];
-    if (!h) {
-      elKick.textContent = 'QUIDDRE TV OS';
-      elTitle.textContent = '开始使用';
-      elMeta.textContent = '按 OK 打开应用列表';
-      elPlay.textContent = '打开应用';
-      elInfo.style.display = 'none';
-      return;
-    }
-    elKick.textContent = '继续观看';
-    elTitle.textContent = h.title || '继续观看';
-    var sub = [];
-    if (h.episode_title) sub.push(h.episode_title);
-    else if (h.episode) sub.push('第 ' + h.episode + ' 集');
-    if (h.app && h.app.name) sub.push(h.app.name);
-    elMeta.textContent = sub.join(' · ') || '上次看到这里';
-    elPlay.textContent = '继续播放';
-    elInfo.style.display = '';
-    var src = h.backdrop || h.img || 'assets/changhe.jpg';
-    posterimg.setAttribute('data-k', src);
-    posterimg.src = pick(src);
-    HERO = h;
-  }
-
   /* ---------- 焦点 ---------- */
   var ROWS = [];
   var ri = 0, ci = 0;
@@ -524,9 +477,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
   function collect() {
     ROWS = [];
     var fixed = [];
-    fixed.push(poster);
-    fixed.push(elPlay);
-    if (elInfo.style.display !== 'none') fixed.push(elInfo);
     fixed.push(document.getElementById('wpbtn'));
     fixed.push(document.getElementById('gear'));
     ROWS.push(fixed);
@@ -623,16 +573,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
       }
       return;
     }
-    if (act === 'hero' || act === 'play') {
-      if (HERO && HERO.id) {
-        var o = call('openWatchNext', HERO.id, false);
-        if (!o) toast('这个应用不支持直接跳转');
-      } else if (!HERO) {
-        ri = ROWS.length - 1; ci = 0; paint();
-      }
-      return;
-    }
-    if (act === 'info') { toast('详情页还没接'); return; }
     if (act === 'wall') { openPanel(); return; }
     if (act === 'settings') {
       var s = call('openSettings', undefined, false);
@@ -779,14 +719,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
     setWall(si, true);
     startAuto();
 
-    posterimg.src = pick('assets/changhe.jpg');
     loadApps();
     loadRecent();
-    buildHero();
     buildRecent();
     buildApps();
     collect();
-    ri = 0; ci = 0;
+    ri = ROWS.length > 1 ? 1 : 0; ci = 0;
     paint();
     tickClock();
     setInterval(tickClock, 15000);
