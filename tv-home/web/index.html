@@ -13,14 +13,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
 #stage { width: 1280px; height: 720px; position: relative; overflow: hidden;
   transform-origin: center center; background: #000; color: #fff; }
 
-/* 背景：整幅剧照压暗退后 */
-.bg { position: absolute; top: -8%; left: -8%; width: 116%; height: 116%; }
-.bg img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .38;
-  transition: opacity .5s ease; }
+/* 背景：全屏风景壁纸，两层交叉淡入 */
+.wall { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  overflow: hidden; background: #05070a; }
+.wall img { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block; opacity: 0; transition: opacity 1.1s ease; }
+.wall img.on { opacity: 1; }
 .veil { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
   background:
-    linear-gradient(180deg, rgba(0,0,0,.94) 0%, rgba(0,0,0,.44) 24%, rgba(0,0,0,.72) 58%, rgba(0,0,0,.98) 100%),
-    radial-gradient(130% 90% at 34% 44%, rgba(0,0,0,0) 0%, rgba(0,0,0,.72) 100%); }
+    linear-gradient(180deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.14) 19%, rgba(0,0,0,.40) 62%, rgba(0,0,0,.92) 100%),
+    linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.26) 42%, rgba(0,0,0,.02) 100%); }
 
 .top, .hero, .sect, .row { position: relative; z-index: 2; }
 
@@ -108,6 +110,38 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
 /* 空状态 */
 .empty { font-size: 14px; color: rgba(255,255,255,.35); line-height: 99px; }
 
+/* 壁纸按钮（顶栏，齿轮左边） */
+#wpbtn svg { width: 16px; height: 16px; }
+
+/* 壁纸面板 */
+#wpPanel { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: #0a0c11; z-index: 30; display: none; padding: 44px 64px 0; }
+#wpPanel.on { display: block; }
+.wptitle { font-size: 26px; font-weight: 700; letter-spacing: -.6px; line-height: 32px; }
+.wpsub { font-size: 12px; color: rgba(255,255,255,.42); margin-top: 7px; letter-spacing: .3px; }
+.wpgrid { display: flex; flex-wrap: wrap; width: 1160px; margin-top: 18px; }
+.wpi { width: 272px; height: 153px; margin: 0 16px 16px 0; border-radius: 10px;
+  position: relative; overflow: hidden; background: #14171c; flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.10);
+  transition: transform .22s cubic-bezier(.2,.7,.3,1), box-shadow .22s ease; }
+.wpi img { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block; }
+.wpi .nm { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 10px 5px;
+  font-size: 11px; letter-spacing: .3px;
+  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.74) 100%); }
+.wpi .cur { position: absolute; top: 9px; right: 9px; width: 9px; height: 9px;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 8px rgba(255,255,255,.9);
+  display: none; }
+.wpi.sel .cur { display: block; }
+.wpi.focus { transform: scale(1.055); z-index: 2;
+  box-shadow: 0 0 0 2px #fff, 0 16px 34px rgba(0,0,0,.8); }
+.wptoggle { display: inline-block; height: 44px; line-height: 44px; padding: 0 26px;
+  border-radius: 22px; background: rgba(255,255,255,.10); font-size: 14px; letter-spacing: .3px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+  transition: transform .22s cubic-bezier(.2,.7,.3,1), background .22s ease, color .22s ease; }
+.wptoggle.focus { transform: scale(1.05); background: #fff; color: #000;
+  box-shadow: 0 0 0 4px rgba(255,255,255,.16); }
+
 /* 提示条 */
 #toast { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%);
   background: rgba(28,28,30,.92); color: #fff; font-size: 14px; letter-spacing: .3px;
@@ -119,7 +153,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
 <body>
 <div id="wrap">
   <div id="stage">
-    <div class="bg"><img id="bgimg" alt="" data-k="assets/changhe.jpg"></div>
+    <div class="wall"><img id="wa" alt=""><img id="wb" alt=""></div>
     <div class="veil"></div>
 
     <div class="top">
@@ -127,6 +161,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
       <div class="right">
         <span class="time" id="clk">--:--</span>
         <span class="date" id="dat"></span>
+        <div class="gear focusable" id="wpbtn" data-act="wall">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+            <circle cx="8.6" cy="9.6" r="1.7"></circle>
+            <path d="M3.6 17.4l5.1-5.1 3.5 3.5 3.1-3.1 4.9 4.9"></path>
+          </svg>
+        </div>
         <div class="gear focusable" id="gear" data-act="settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <circle cx="12" cy="12" r="3.2"></circle>
@@ -158,6 +199,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
     <div class="sect" id="sectApps">应用</div>
     <div class="row" id="rowApps"></div>
 
+    <div id="wpPanel">
+      <div class="wptitle">壁纸</div>
+      <div class="wpsub">方向键选择 · OK 应用 · 返回关闭</div>
+      <div class="wpgrid" id="wpgrid"></div>
+      <div class="wptoggle focusable" id="wpauto" data-act="auto">自动轮换：开</div>
+    </div>
+
     <div id="toast"></div>
   </div>
 </div>
@@ -167,7 +215,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
   'use strict';
 
   var stage = document.getElementById('stage');
-  var bgimg = document.getElementById('bgimg');
   var poster = document.getElementById('poster');
   var posterimg = document.getElementById('posterimg');
   var elKick = document.getElementById('kick');
@@ -179,6 +226,122 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
   var rowApps = document.getElementById('rowApps');
   var sectRecent = document.getElementById('sectRecent');
   var toastEl = document.getElementById('toast');
+
+  /* ---------- 壁纸 ---------- */
+  var WALLS = [
+    { f: 'wp01.jpg', n: '极光雪原' },
+    { f: 'wp02.jpg', n: '雪山野花' },
+    { f: 'wp03.jpg', n: '秋色倒影' },
+    { f: 'wp04.jpg', n: '樱花远山' },
+    { f: 'wp05.jpg', n: '海岛沙滩' },
+    { f: 'wp06.jpg', n: '梯田晨光' },
+    { f: 'wp07.jpg', n: '星空银河' },
+    { f: 'wp08.jpg', n: '草原曲流' },
+    { f: 'wp09.jpg', n: '彩池碧水' },
+    { f: 'wp10.jpg', n: '竹林晨雾' },
+    { f: 'wp11.jpg', n: '江南水乡' },
+    { f: 'wp12.jpg', n: '金色麦田' }
+  ];
+
+  var wallA = document.getElementById('wa');
+  var wallB = document.getElementById('wb');
+  var wallLayers = [wallA, wallB];
+  var wallActive = 0;
+  var wallCur = 0;
+  var wallAuto = true;
+  var autoTimer = null;
+
+  var wpPanel = document.getElementById('wpPanel');
+  var wpGrid = document.getElementById('wpgrid');
+  var wpAutoEl = document.getElementById('wpauto');
+  var panelOpen = false;
+  var panelItems = [];
+  var pi = 0;
+  var PANEL_COLS = 4;
+
+  function wallUrl(f) { return 'assets/wallpapers/' + f; }
+
+  function setWall(i, instant) {
+    if (i < 0 || i >= WALLS.length) return;
+    wallCur = i;
+    try { localStorage.setItem('q_wall', String(i)); } catch (e) {}
+
+    var next = wallLayers[1 - wallActive];
+    var prev = wallLayers[wallActive];
+
+    function show() {
+      next.onload = null;
+      next.onerror = null;
+      next.className = 'on';
+      prev.className = '';
+      wallActive = 1 - wallActive;
+    }
+
+    next.onload = show;
+    next.onerror = function () { next.onload = null; next.onerror = null; };
+    next.src = wallUrl(WALLS[i].f);
+    if (next.complete && next.naturalWidth > 0) show();
+    markCurrentWall();
+  }
+
+  function markCurrentWall() {
+    for (var i = 0; i < panelItems.length; i++) {
+      var el = panelItems[i];
+      if (!el || el.getAttribute('data-act') !== 'wallpick') continue;
+      if (parseInt(el.getAttribute('data-i'), 10) === wallCur) el.className = 'wpi sel';
+      else el.className = 'wpi';
+    }
+  }
+
+  function startAuto() {
+    stopAuto();
+    if (!wallAuto) return;
+    autoTimer = setInterval(function () {
+      if (panelOpen) return;
+      setWall((wallCur + 1) % WALLS.length);
+    }, 45000);
+  }
+
+  function stopAuto() {
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+  }
+
+  function buildWallPanel() {
+    wpGrid.innerHTML = '';
+    panelItems = [];
+    var i;
+    for (i = 0; i < WALLS.length; i++) {
+      var d = document.createElement('div');
+      d.className = 'wpi focusable';
+      d.setAttribute('data-act', 'wallpick');
+      d.setAttribute('data-i', String(i));
+
+      var im = document.createElement('img');
+      im.src = 'assets/wallpapers/thumbs/' + WALLS[i].f;
+      im.alt = '';
+      d.appendChild(im);
+
+      var nm = document.createElement('div');
+      nm.className = 'nm';
+      nm.textContent = WALLS[i].n;
+      d.appendChild(nm);
+
+      var dot = document.createElement('div');
+      dot.className = 'cur';
+      d.appendChild(dot);
+
+      wpGrid.appendChild(d);
+      panelItems.push(d);
+    }
+    panelItems.push(wpAutoEl);
+    markCurrentWall();
+    refreshAutoLabel();
+  }
+
+  function refreshAutoLabel() {
+    wpAutoEl.textContent = '自动轮换：' + (wallAuto ? '开' : '关');
+  }
+
 
   /* ---------- 图片内联：整页自包含 ---------- */
   var IMGDATA = {
@@ -364,6 +527,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
     fixed.push(poster);
     fixed.push(elPlay);
     if (elInfo.style.display !== 'none') fixed.push(elInfo);
+    fixed.push(document.getElementById('wpbtn'));
     fixed.push(document.getElementById('gear'));
     ROWS.push(fixed);
 
@@ -397,12 +561,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
   }
 
   function follow(el) {
-    var im = el.querySelector ? el.querySelector('img') : null;
-    var s = im ? im.getAttribute('data-k') : null;
-    if (s && bgimg.getAttribute('data-k') !== s) {
-      bgimg.setAttribute('data-k', s);
-      bgimg.src = pick(s);
-    }
+    // 2.0：背景改用统一壁纸，不再随焦点替换剧照
   }
 
   function move(dx, dy) {
@@ -474,10 +633,84 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
       return;
     }
     if (act === 'info') { toast('详情页还没接'); return; }
+    if (act === 'wall') { openPanel(); return; }
     if (act === 'settings') {
       var s = call('openSettings', undefined, false);
       if (!s) toast('设置');
       return;
+    }
+  }
+
+  /* ---------- 壁纸面板 ---------- */
+  function clearPanelFocus() {
+    for (var i = 0; i < panelItems.length; i++) {
+      if (panelItems[i]) panelItems[i].classList.remove('focus');
+    }
+  }
+
+  function panelPaint() {
+    clearPanelFocus();
+    if (!panelItems.length) return;
+    if (pi < 0) pi = 0;
+    if (pi > panelItems.length - 1) pi = panelItems.length - 1;
+    panelItems[pi].classList.add('focus');
+  }
+
+  function openPanel() {
+    panelOpen = true;
+    buildWallPanel();
+    pi = wallCur;
+    wpPanel.classList.add('on');
+    panelPaint();
+  }
+
+  function closePanel() {
+    panelOpen = false;
+    wpPanel.classList.remove('on');
+    clearPanelFocus();
+    paint();
+  }
+
+  function movePanel(dx, dy) {
+    var n = panelItems.length;
+    if (!n) return;
+    var r = Math.floor(pi / PANEL_COLS);
+    var c = pi % PANEL_COLS;
+    if (dy !== 0) {
+      var nr = r + dy;
+      if (nr < 0) return;
+      var ni = nr * PANEL_COLS + c;
+      if (ni > n - 1) return;
+      pi = ni;
+      panelPaint();
+      return;
+    }
+    if (dx !== 0) {
+      var nc = c + dx;
+      if (nc < 0 || nc > PANEL_COLS - 1) return;
+      var nj = r * PANEL_COLS + nc;
+      if (nj > n - 1) return;
+      pi = nj;
+      panelPaint();
+    }
+  }
+
+  function panelActivate() {
+    var el = panelItems[pi];
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+    if (act === 'wallpick') {
+      var i = parseInt(el.getAttribute('data-i'), 10);
+      setWall(i);
+      toast(WALLS[i].n);
+      return;
+    }
+    if (act === 'auto') {
+      wallAuto = !wallAuto;
+      try { localStorage.setItem('q_auto', wallAuto ? '1' : '0'); } catch (e) {}
+      refreshAutoLabel();
+      if (wallAuto) startAuto(); else stopAuto();
+      toast(wallAuto ? '自动轮换已开' : '自动轮换已关');
     }
   }
 
@@ -497,6 +730,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
   /* ---------- 键盘 ---------- */
   function onKey(e) {
     var k = e.keyCode;
+
+    if (panelOpen) {
+      if (k === 38 || k === 19) { movePanel(0, -1); e.preventDefault(); return; }
+      if (k === 40 || k === 20) { movePanel(0, 1); e.preventDefault(); return; }
+      if (k === 37 || k === 21) { movePanel(-1, 0); e.preventDefault(); return; }
+      if (k === 39 || k === 22) { movePanel(1, 0); e.preventDefault(); return; }
+      if (k === 13 || k === 23) { panelActivate(); e.preventDefault(); return; }
+      if (k === 27 || k === 8) { closePanel(); e.preventDefault(); return; }
+      e.preventDefault(); return;
+    }
+
     // 上 38/19  下 40/20  左 37/21  右 39/22  确定 13/23  返回 27/8/4
     if (k === 38 || k === 19) { move(0, -1); e.preventDefault(); return; }
     if (k === 40 || k === 20) { move(0, 1); e.preventDefault(); return; }
@@ -522,7 +766,19 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
   /* ---------- 启动 ---------- */
   function boot() {
     fit();
-    bgimg.src = pick('assets/changhe.jpg');
+
+    // 壁纸：恢复上次选择
+    var saved = null, savedAuto = null;
+    try {
+      saved = localStorage.getItem('q_wall');
+      savedAuto = localStorage.getItem('q_auto');
+    } catch (e) {}
+    var si = parseInt(saved, 10);
+    if (!(si >= 0 && si < WALLS.length)) si = 0;
+    if (savedAuto === '0') wallAuto = false;
+    setWall(si, true);
+    startAuto();
+
     posterimg.src = pick('assets/changhe.jpg');
     loadApps();
     loadRecent();
@@ -541,6 +797,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
     window.tv.pause = window.tv.pause || function () {};
     window.tv.home = window.tv.home || function () {};
     window.tv.homeAnswered = window.tv.homeAnswered || function () {};
+    // 返回键：壁纸面板开着时先关面板
+    window.tv.back = function () {
+      if (panelOpen) { closePanel(); return true; }
+      return false;
+    };
   }
 
   window.addEventListener('resize', fit);
