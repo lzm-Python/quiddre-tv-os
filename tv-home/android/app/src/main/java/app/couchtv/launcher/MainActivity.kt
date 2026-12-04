@@ -907,13 +907,234 @@ class MainActivity : Activity() {
                     put("package", ai.packageName)
                     put("label", label)
                     put("hasBanner", ai.banner != 0 || ai.applicationInfo.banner != 0)
+                    put("icon", iconB64(ai))
+                    put("system", (ai.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0)
                 })
             }
             return out.toString()
         }
 
+        /** 4.0: the app's own icon as a PNG data source, drawn at 120px so 96 on screen stays sharp. */
+        @JavascriptInterface
+        fun appIcons(): String {
+            val out = JSONObject()
+            for ((ri, _) in appList()) {
+                val ai = ri.activityInfo
+                if (out.has(ai.packageName)) continue
+                out.put(ai.packageName, iconB64(ai))
+            }
+            return out.toString()
+        }
+
+        /** 4.0: volume 0-100 on the media stream. */
+        @JavascriptInterface
+        fun volumeGet(): Int = try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+            if (max > 0) am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100 / max else 0
+        } catch (e: Exception) { 0 }
+
+        @JavascriptInterface
+        fun volumeSet(v: Int): Boolean = try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+            val level = (v.coerceIn(0, 100) * max + 50) / 100
+            am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, level, 0)
+            true
+        } catch (e: Exception) { false }
+
+        /** 4.0: screen brightness 0-255 (the TV's own value, so it survives a reboot). */
+        @JavascriptInterface
+        fun brightnessGet(): Int = try {
+            Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS)
+        } catch (e: Exception) { 128 }
+
+        @JavascriptInterface
+        fun brightnessSet(v: Int): Boolean = try {
+            val value = v.coerceIn(10, 255)
+            Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, value)
+            val lp = window.attributes
+            lp.screenBrightness = value / 255f
+            window.attributes = lp
+            true
+        } catch (e: Exception) { false }
+
+        /** 4.0: storage of the data partition, in bytes. */
+        @JavascriptInterface
+        fun storageInfo(): String {
+            val o = JSONObject()
+            try {
+                val st = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+                o.put("total", st.blockCountLong * st.blockSizeLong)
+                o.put("free", st.availableBlocksLong * st.blockSizeLong)
+            } catch (e: Exception) {
+                o.put("total", 0L)
+                o.put("free", 0L)
+            }
+            return o.toString()
+        }
+
+        /** 4.0: what the About card shows. */
+        @JavascriptInterface
+        fun deviceInfo(): String {
+            val o = JSONObject()
+            try {
+                o.put("model", Build.MODEL ?: "")
+                o.put("brand", Build.BRAND ?: "")
+                o.put("android", Build.VERSION.RELEASE ?: "")
+                o.put("sdk", Build.VERSION.SDK_INT)
+                val dm = resources.displayMetrics
+                o.put("width", dm.widthPixels)
+                o.put("height", dm.heightPixels)
+                val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                val mi = android.app.ActivityManager.MemoryInfo()
+                am.getMemoryInfo(mi)
+                o.put("memTotal", mi.totalMem)
+                o.put("memFree", mi.availMem)
+                o.put("app", "4.0.0")
+            } catch (e: Exception) {
+            }
+            return o.toString()
+        }
+
+        /** 4.0: nearby Wi-Fi networks, strongest first, the one we are on marked. */
+        @JavascriptInterface
+        fun wifiScan(): String {
+            val out = JSONArray()
+            try {
+                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                try { wm.startScan() } catch (e: Exception) { }
+                @Suppress("DEPRECATION")
+                val curSsid = (wm.connectionInfo?.ssid ?: "").trim('"')
+                @Suppress("DEPRECATION")
+                val results = wm.scanResults ?: emptyList()
+                val seen = HashMap<String, Int>()
+                for (r in results) {
+                    val ssid = r.SSID ?: continue
+                    if (ssid.isEmpty() || ssid.startsWith("<")) continue
+                    val lvl = android.net.wifi.WifiManager.calculateSignalLevel(r.level, 4)
+                    val old = seen[ssid]
+                    if (old != null && old >= lvl) continue
+                    seen[ssid] = lvl
+                    out.put(JSONObject().apply {
+                        put("ssid", ssid)
+                        put("level", lvl)
+                        put("secured", r.capabilities.contains("WPA") || r.capabilities.contains("WEP"))
+                        put("connected", ssid == curSsid)
+                    })
+                }
+            } catch (e: Exception) {
+            }
+            return out.toString()
+        }
+
+        /** 4.0: join a network the TV already has a password for. New ones go to the TV's own Wi-Fi page. */
+        @JavascriptInterface
+        fun wifiConnect(ssid: String): Boolean {
+            return try {
+                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                @Suppress("DEPRECATION")
+                val cfgs = wm.configuredNetworks ?: return false
+                @Suppress("DEPRECATION")
+                for (c in cfgs) {
+                    if ((c.SSID ?: "").trim('"') == ssid) {
+                        @Suppress("DEPRECATION")
+                        return wm.enableNetwork(c.networkId, true)
+                    }
+                }
+                false
+            } catch (e: Exception) { false }
+        }
+
+        /** 4.0: this TV's address on the LAN, for the cast card. */
+        @JavascriptInterface
+        fun lanIp(): String {
+            return try {
+                val ifs = java.net.NetworkInterface.getNetworkInterfaces()
+                var found = ""
+                while (ifs != null && ifs.hasMoreElements()) {
+                    val nif = ifs.nextElement()
+                    if (!nif.isUp || nif.isLoopback) continue
+                    val addrs = nif.inetAddresses
+                    while (addrs.hasMoreElements()) {
+                        val a = addrs.nextElement()
+                        if (a is java.net.Inet4Address) found = a.hostAddress ?: ""
+                    }
+                }
+                found
+            } catch (e: Exception) { "" }
+        }
+
+        /** 4.0: did the remote's extra key bring us to the front? The page then runs the action it was set to. */
+        @JavascriptInterface
+        fun consumeKeyAction(): Boolean {
+            val sp = getSharedPreferences("quiddre", MODE_PRIVATE)
+            val v = sp.getBoolean("keyAction", false)
+            if (v) sp.edit().putBoolean("keyAction", false).apply()
+            return v
+        }
+
+        /** 4.0: sleep / screen off. goToSleep is a hidden API, so we reflect into it. */
+        @JavascriptInterface
+        fun sleepNow(): Boolean {
+            try {
+                val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                val m = Class.forName("android.os.PowerManager")
+                    .getMethod("goToSleep", java.lang.Long.TYPE)
+                m.invoke(pm, android.os.SystemClock.uptimeMillis())
+                return true
+            } catch (e: Exception) { return false }
+        }
+
         @JavascriptInterface
         fun launch(pkg: String): Boolean = launchPackage(pkg)
+
+        /** Wi-Fi and Bluetooth state for the home's own Settings panel (Quiddre, 4.0). */
+        @JavascriptInterface
+        fun netInfo(): String {
+            val o = JSONObject()
+            try {
+                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                o.put("wifiOn", wm.isWifiEnabled)
+                @Suppress("DEPRECATION")
+                val info = wm.connectionInfo
+                var ssid = info?.ssid ?: ""
+                ssid = ssid.trim('"')
+                if (ssid == "<unknown ssid>" || ssid == "0x") ssid = ""
+                o.put("wifi", ssid)
+                @Suppress("DEPRECATION")
+                val lvl = if (info != null && info.rssi < 0) android.net.wifi.WifiManager.calculateSignalLevel(info.rssi, 4) else -1
+                o.put("wifiLevel", lvl)
+            } catch (e: Exception) {
+            }
+            try {
+                val ba = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+                o.put("btOn", ba?.isEnabled ?: false)
+                o.put("btName", try { ba?.name ?: "" } catch (e: Exception) { "" })
+            } catch (e: Exception) {
+            }
+            return o.toString()
+        }
+
+        /** Opens one screen of the TV's own Settings: wifi, bt, display, sound, apps, date, about, else the main one. */
+        @JavascriptInterface
+        fun openSetting(which: String): Boolean {
+            val i = try {
+                when (which) {
+                    "wifi" -> Intent(Settings.ACTION_WIFI_SETTINGS)
+                    "bt" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                    "display" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
+                    "sound" -> Intent(Settings.ACTION_SOUND_SETTINGS)
+                    "apps" -> Intent(Settings.ACTION_APPLICATION_SETTINGS)
+                    "date" -> Intent(Settings.ACTION_DATE_SETTINGS)
+                    "about" -> Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)
+                    else -> tvSettingsIntent()
+                }
+            } catch (e: Exception) {
+                tvSettingsIntent()
+            }
+            return startSettings(i)
+        }
 
         /** This launcher relays the web widgets' sources (WebData.kt, http://tvos.invalid/webdata). */
         @JavascriptInterface
@@ -2141,6 +2362,31 @@ class MainActivity : Activity() {
         return try {
             packageManager.getResourcesForApplication(pkg).getDrawableForDensity(res, DisplayMetrics.DENSITY_XXXHIGH, null)
         } catch (e: Exception) { null }
+    }
+
+    /** 4.0: an app's own icon as base64 PNG, 120px, so the home shows the real thing instead of a letter. */
+    private fun iconB64(ai: android.content.pm.ActivityInfo): String {
+        return try {
+            val d = ai.loadIcon(packageManager) ?: return ""
+            val size = 120
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            val w = if (d.intrinsicWidth > 0) d.intrinsicWidth else size
+            val h = if (d.intrinsicHeight > 0) d.intrinsicHeight else size
+            val sc = size.toFloat() / maxOf(w, h)
+            val dw = Math.max(1, (w * sc).toInt())
+            val dh = Math.max(1, (h * sc).toInt())
+            val left = (size - dw) / 2
+            val top = (size - dh) / 2
+            d.setBounds(left, top, left + dw, top + dh)
+            d.draw(c)
+            val bos = ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.PNG, 92, bos)
+            bmp.recycle()
+            android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP)
+        } catch (e: Exception) {
+            ""
+        }
     }
 
     private fun bannerBytes(ri: ResolveInfo): ByteArray? {
