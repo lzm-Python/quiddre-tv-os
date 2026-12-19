@@ -108,8 +108,19 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
 .row.apps.dense .app .ic { width: 64px; height: 64px; border-radius: 16px; font-size: 22px; }
 .row.apps.dense .app .lb { font-size: 10px; margin-top: 6px; }
 .app.focus .ic { transform: scale(1.1) translateY(-3px);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 0 3px rgba(255,255,255,.9), 0 20px 40px rgba(0,0,0,.8); }
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 20px 40px rgba(0,0,0,.75); }
 .app.focus .lb { color: #fff; }
+/* 滑动光标：焦点在图标之间移动时连续滑行，不瞬移 */
+#cur { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none;
+  opacity: 0; border-radius: 22px;
+  box-shadow: 0 0 0 3px rgba(255,255,255,.95), 0 18px 40px rgba(0,0,0,.6),
+              0 0 30px rgba(255,255,255,.16);
+  transform: translate3d(-200px,-200px,0);
+  transition: transform .38s cubic-bezier(.22,1,.36,1),
+              width .24s cubic-bezier(.22,1,.36,1),
+              height .24s cubic-bezier(.22,1,.36,1),
+              border-radius .24s ease, opacity .22s ease;
+  will-change: transform, width, height; }
 
 /* 空状态 */
 .empty { font-size: 14px; color: rgba(255,255,255,.35); line-height: 99px; }
@@ -119,15 +130,19 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
 
 /* 壁纸面板 */
 #wpPanel { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  background: #0a0c11; z-index: 30; display: none; padding: 44px 64px 0; }
-#wpPanel.on { display: block; }
+  background: #0a0c11; z-index: 30; padding: 44px 64px 0;
+  transform: translate3d(0,100%,0); visibility: hidden;
+  transition: transform .42s cubic-bezier(.22,1,.36,1), visibility 0s linear .42s;
+  will-change: transform; }
+#wpPanel.on { transform: translate3d(0,0,0); visibility: visible;
+  transition: transform .42s cubic-bezier(.22,1,.36,1), visibility 0s linear 0s; }
 .wptitle { font-size: 26px; font-weight: 700; letter-spacing: -.6px; line-height: 32px; }
 .wpsub { font-size: 12px; color: rgba(255,255,255,.42); margin-top: 7px; letter-spacing: .3px; }
 .wpgrid { display: flex; flex-wrap: wrap; width: 1020px; margin-top: 12px; }
 .wpi { width: 153px; height: 86px; margin: 0 17px 10px 0; border-radius: 8px;
   position: relative; overflow: hidden; background: #14171c; flex-shrink: 0;
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.10);
-  transition: transform .22s cubic-bezier(.2,.7,.3,1), box-shadow .22s ease; }
+  transition: transform .26s cubic-bezier(.22,1,.36,1), box-shadow .26s ease; }
 .wpi img { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
   object-fit: cover; display: block; }
 .wpi .nm { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 10px 5px;
@@ -148,12 +163,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
 
 /* 全部应用面板 */
 #apPanel { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  background: #0a0c11; z-index: 28; display: none; padding: 44px 64px 0; }
-#apPanel.on { display: block; }
+  background: #0a0c11; z-index: 28; padding: 44px 64px 0;
+  transform: translate3d(0,100%,0); visibility: hidden;
+  transition: transform .42s cubic-bezier(.22,1,.36,1), visibility 0s linear .42s;
+  will-change: transform; }
+#apPanel.on { transform: translate3d(0,0,0); visibility: visible;
+  transition: transform .42s cubic-bezier(.22,1,.36,1), visibility 0s linear 0s; }
 .apgrid { display: flex; flex-wrap: wrap; width: 1152px; margin-top: 20px; }
 .api { width: 176px; height: 152px; margin: 0 16px 14px 0; border-radius: 14px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  flex-shrink: 0; transition: transform .22s cubic-bezier(.2,.7,.3,1), background .22s ease; }
+  flex-shrink: 0; transition: transform .26s cubic-bezier(.22,1,.36,1), background .26s ease; }
 .api:nth-child(6n) { margin-right: 0; }
 .api .ic { width: 92px; height: 92px; border-radius: 21px;
   display: flex; align-items: center; justify-content: center;
@@ -161,7 +180,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
   text-shadow: 0 1px 2px rgba(0,0,0,.5);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(0,0,0,.35),
               0 8px 18px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08);
-  transition: transform .22s cubic-bezier(.2,.7,.3,1), box-shadow .22s ease; }
+  transition: transform .26s cubic-bezier(.22,1,.36,1), box-shadow .26s ease; }
 .api .lb { font-size: 12px; color: rgba(255,255,255,.52); margin-top: 10px;
   max-width: 168px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: color .22s ease; }
@@ -183,13 +202,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
 
 /* 设置面板 */
 #setPanel { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  background: #0a0c11; z-index: 28; display: none; padding: 44px 64px 0; }
-#setPanel.on { display: block; }
+  background: #0a0c11; z-index: 28; padding: 44px 64px 0;
+  transform: translate3d(0,100%,0); visibility: hidden;
+  transition: transform .42s cubic-bezier(.22,1,.36,1), visibility 0s linear .42s;
+  will-change: transform; }
+#setPanel.on { transform: translate3d(0,0,0); visibility: visible;
+  transition: transform .42s cubic-bezier(.22,1,.36,1), visibility 0s linear 0s; }
 .setgrid { display: flex; flex-wrap: wrap; width: 1152px; margin-top: 24px; }
 .setcard { width: 273px; height: 156px; margin: 0 20px 20px 0; border-radius: 16px;
   background: rgba(255,255,255,.055); box-shadow: inset 0 0 0 1px rgba(255,255,255,.09);
   padding: 22px 24px; box-sizing: border-box; display: flex; flex-direction: column;
-  transition: transform .22s cubic-bezier(.2,.7,.3,1), background .22s ease, box-shadow .22s ease; }
+  transition: transform .26s cubic-bezier(.22,1,.36,1), background .26s ease, box-shadow .26s ease; }
 .setcard:nth-child(4n) { margin-right: 0; }
 .setcard .si { width: 40px; height: 40px; color: rgba(255,255,255,.9); }
 .setcard .si svg { width: 40px; height: 40px; display: block; }
@@ -206,8 +229,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
 
 /* 设置子面板 */
 #subPanel { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  background: #0a0c11; z-index: 29; display: none; padding: 44px 64px 0; box-sizing: border-box; }
-#subPanel.on { display: block; }
+  background: #0a0c11; z-index: 29; padding: 44px 64px 0; box-sizing: border-box;
+  transform: translate3d(0,100%,0); visibility: hidden;
+  transition: transform .42s cubic-bezier(.22,1,.36,1), visibility 0s linear .42s;
+  will-change: transform; }
+#subPanel.on { transform: translate3d(0,0,0); visibility: visible;
+  transition: transform .42s cubic-bezier(.22,1,.36,1), visibility 0s linear 0s; }
 #subPanel .wptitle, #subPanel .wpsub { margin-left: 0; }
 .sublist { width: 1120px; margin-top: 22px; overflow: hidden; height: 480px; position: relative; }
 .sublist .track { position: relative; transition: transform .26s cubic-bezier(.2,.7,.3,1); }
@@ -267,6 +294,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
     </div>
 
     <div class="row apps" id="rowApps"></div>
+    <div id="cur"></div>
 
     <div id="wpPanel">
       <div class="wptitle">壁纸</div>
@@ -644,7 +672,50 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
     if (ci < 0) ci = 0;
     var el = row[ci];
     el.classList.add('focus');
+    moveCursor(el);
     follow(el);
+  }
+
+  /* 焦点光标：在图标之间连续滑行 */
+  var curEl = null;
+  var curOn = false;
+  function moveCursor(el) {
+    if (!curEl) curEl = document.getElementById('cur');
+    var c = curEl;
+    if (!c) return;
+    if (!el || !el.classList || !el.classList.contains('app')) {
+      c.style.opacity = 0;
+      curOn = false;
+      return;
+    }
+    var ic = el.querySelector('.ic');
+    if (!ic) { c.style.opacity = 0; curOn = false; return; }
+    var s = stage.getBoundingClientRect();
+    var r = el.getBoundingClientRect();
+    var w = ic.offsetWidth, h = ic.offsetHeight;
+    var rad = window.getComputedStyle(ic).borderTopLeftRadius || '22px';
+    /* 图标聚焦时会放大 1.1 倍并上移 3px，光标按放大后的尺寸贴合 */
+    var k = 1.1;
+    var sw = w * k, sh = h * k;
+    var x = r.left - s.left + (r.width - w) / 2 - (sw - w) / 2;
+    var y = r.top - s.top - 3 - (sh - h) / 2;
+    if (!curOn) {
+      c.style.transition = 'none';
+      c.style.width = sw + 'px';
+      c.style.height = sh + 'px';
+      c.style.borderRadius = rad;
+      c.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+      c.style.opacity = 1;
+      void c.offsetWidth;
+      c.style.transition = '';
+      curOn = true;
+      return;
+    }
+    c.style.width = sw + 'px';
+    c.style.height = sh + 'px';
+    c.style.borderRadius = rad;
+    c.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    c.style.opacity = 1;
   }
 
   function follow(el) {
