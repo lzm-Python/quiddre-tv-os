@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- mDNS, to find the TV's own wireless-debugging port -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- to tell which streaming apps are installed (sideloaded app, not for the Play Store) -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+    <!-- Settings, Undo Couch TV: Android's own "Uninstall?" question for this app only (a normal permission, no prompt) -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Granted over ADB once, by the app itself, after "Allow debugging?":
+         draw over apps lets it open apps from the background with plain intents;
+         write secure settings lets it switch wireless debugging back on after a reboot. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Keep watching: read Android's Watch Next rows ("Continue watching"), which name a play when
+         the app's own media session gives no title (Netflix sends none, Prime only its own name,
+         issue #23). Granted over the app's own ADB once it connects; Android 9 and older use the
+         TV provider's permission instead. Read only: the app never writes these rows. -->
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
+    <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+
+    <!-- Fire TV home takeover without the TV's own ADB (some Fire OS builds block it): lets the
+         watcher see Amazon's home come forward. Optional, granted once over ADB from a computer. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- See the TV's own home screens, so the Home button watch can tell a Home press from any other screen (#98). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- Web links (custom cards with a url): Android 11+ hides browser packages otherwise. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <package android:name="com.amazon.tv.launcher" />
+        <package android:name="com.amazon.venezia" />
+        <package android:name="com.audible.application.firetv" />
+        <package android:name="com.google.android.apps.tv.launcherx" />
+        <package android:name="com.google.android.tvlauncher" />
+    </queries>
+
+    <application
+        android:name=".App"
+        android:label="Couch TV"
+        android:icon="@drawable/icon"
+        android:banner="@drawable/banner"
+        android:theme="@style/Couch"
+        android:usesCleartextTraffic="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:supportsRtl="false">
+
+        <!-- The setup screen: the "Couch TV" tile in the TV's app list. -->
+        <activity
+            android:name=".SetupActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- The home screen page. Reachable as a normal screen; it is HOME only through the alias below. -->
+        <activity
+            android:name=".HomeActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale" />
+
+        <!-- OFF by default, so installing never takes over the home button. "Use as home screen" in setup turns it on. -->
+        <activity-alias
+            android:name=".HomeAlias"
+            android:targetActivity=".HomeActivity"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
+        <service
+            android:name=".BridgeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local-network server for a phone remote control of this TV" />
+        </service>
+
+        <!-- The home watch (WatchService, an accessibility service) is NOT in this APK: Google Play Protect
+             blocks a sideloaded app that declares one ("App blocked to protect your device"), which stopped
+             the phone only install from Downloader. It is in the "watch" build only
+             (src/watch/AndroidManifest.xml, couch-tv-ontv-watch.apk), for Fire TV and TVs set up from a computer. -->
+
+        <!-- The account link from a computer over ADB (SetupLink.kt): android.permission.DUMP is held by ADB's shell
+             and by no TV app. -->
+        <receiver android:name=".SetupLink" android:exported="true" android:permission="android.permission.DUMP" />
+        <!-- A Matter sharing code from Couch TV Setup over ADB (matter/MatterFromComputer.kt), behind the same DUMP permission. -->
+        <receiver android:name=".matter.MatterFromComputer" android:exported="true" android:permission="android.permission.DUMP" />
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
