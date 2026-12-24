@@ -371,6 +371,12 @@ class MainActivity : Activity() {
             if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0 && pageReady) js("window.tv && tv.settingsKey && tv.settingsKey()")
             return true
         }
+        // 6.0: the remote's MENU key. The WebView never hands it to the page, so it is caught here
+        // and the page decides what it means (file manager and app manager use it for 更多操作).
+        if (event.keyCode == KeyEvent.KEYCODE_MENU) {
+            if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0 && pageReady) js("window.tv && tv.menuKey && tv.menuKey()")
+            return true
+        }
         // The mic/search button: the TV's own assistant opens, the page never sees it (VoiceKeys)
         VoiceKeys.handle(this, event)?.let { return it }
         // The TV's own keys (TV/channels, guide, channel up and down, last channel, input): the home
@@ -643,6 +649,7 @@ class MainActivity : Activity() {
         addJavascriptInterface(HaPage(this@MainActivity, this), "TVHA")   // smart home, see HaPage.kt
         addJavascriptInterface(MatterPage(this@MainActivity, this), "TVMATTER")   // Matter devices, see MatterPage.kt
         addJavascriptInterface(Updater.Page(this@MainActivity, this), "TVUP")   // updates from GitHub releases, see Updater.kt
+        addJavascriptInterface(SysPage(this@MainActivity, this), "TVSYS")   // 6.0 files, apps, storage, power, see SysPage.kt
         webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
                 if (!loadFailed && url.startsWith("http")) {

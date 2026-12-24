@@ -37,6 +37,16 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
 
+    <!-- 6.0 files: browse and open the shared storage. Both are asked for at runtime the first
+         time the file manager opens, and can be given once over ADB as well. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- 6.0 power: shut the box down rather than only blanking the screen. A privileged
+         permission, so it only works because this app is installed as a priv-app (/system/priv-app). -->
+    <uses-permission android:name="android.permission.REBOOT" tools:ignore="ProtectedPermissions" />
+    <!-- 6.0 apps: force stop one app. Also privileged, same reason. -->
+    <uses-permission android:name="android.permission.FORCE_STOP_PACKAGES" tools:ignore="ProtectedPermissions" />
+
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -159,6 +169,15 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 6.0 files: Android 7 refuses a file:// address handed to another app, so an APK to
+             install and a video to play go out as a content:// address this provider serves. It is
+             not exported: only the app that got a one-shot grant from us can read one file. -->
+        <provider
+            android:name=".QFileProvider"
+            android:authorities="app.quiddre.tv.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <!-- 4.0: the remote's extra key (the mic one). The TV's key handling turns that key into a
              request for android.speech.action.WEB_SEARCH; nothing else on the box answers it, so
